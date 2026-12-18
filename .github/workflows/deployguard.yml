@@ -1,0 +1,243 @@
+# DeployGuard pipeline (GitHub Actions). Every job calls the same Makefile /
+# scripts/evidence.sh steps as GitLab CI and the local demo.
+#
+#   lint -> build (multi-arch) -> sbom | scan | secret-scan | policy -> sign -> evidence -> release (tags)
+#                              \-> e2e (ephemeral kind cluster: S1 bootstrap, S4 drift, S5 recovery)
+#
+# Optional repository variables / secrets for WORM evidence storage:
+#   vars.DG_S3_BUCKET, vars.DG_S3_ENDPOINT, vars.DG_WORM_MODE, vars.DG_WORM_DAYS
+#   secrets.DG_S3_ACCESS_KEY_ID, secrets.DG_S3_SECRET_ACCESS_KEY
+name: deployguard
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployguard-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DG_EVIDENCE_DIR: ${{ github.workspace }}/evidence/current
+  # Upstream base image; supply-chain jobs analyse it when no image was pushed (pull requests).
+  BASE_IMAGE: docker.io/louislam/uptime-kuma:2.5.13-slim-rootless@sha256:fcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227
+  PUSH: ${{ github.event_name != 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2 }
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with: { tofu_version: 1.13.12, tofu_wrapper: false }
+      - name: helm lint, tofu fmt/validate, bash -n
+        run: make lint
+      - name: offline smoke tests (rendered manifests, schema, policies)
+        run: make test
+
+  build:
+    needs: lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.ref.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: image name (lower-case)
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/deployguard-uptime-kuma" >>"$GITHUB_ENV"
+      - if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: build linux/amd64 + linux/arm64
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: |
+            REVISION=${{ github.sha }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          provenance: mode=max # SLSA provenance attestation stored next to the image
+          sbom: false # the SBOM is produced by Syft in the sbom job
+      - name: image reference by digest
+        id: ref
+        run: |
+          if [[ "$PUSH" == true ]]; then
+            echo "image=${IMAGE_NAME}:${GITHUB_SHA}@${{ steps.build.outputs.digest }}" >>"$GITHUB_OUTPUT"
+          else
+            echo "image=${BASE_IMAGE}" >>"$GITHUB_OUTPUT"
+          fi
+
+  sbom:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, packages: read }
+    env: { IMAGE: "${{ needs.build.outputs.image }}", DG_REGISTRY_AUTH: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &ghcr-login
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: scripts/evidence.sh sbom
+      - &upload-evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "evidence-${{ github.job }}", path: evidence/current/, if-no-files-found: ignore }
+
+  scan:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, packages: read }
+    env: { IMAGE: "${{ needs.build.outputs.image }}", DG_REGISTRY_AUTH: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *ghcr-login
+      - name: Trivy fs/config + image, Grype, vulnerability gate (VEX-aware)
+        run: scripts/evidence.sh scan
+      - *upload-evidence
+
+  secret-scan:
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # full history
+      - run: scripts/evidence.sh secrets
+      - *upload-evidence
+
+  policy:
+    needs: build
+    runs-on: ubuntu-24.04
+    env: { IMAGE: "${{ needs.build.outputs.image }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2 }
+      - name: Conftest/OPA gate on the chart rendered with the built digest
+        run: scripts/evidence.sh policy
+      - *upload-evidence
+
+  sign:
+    # Only images that passed every gate get signed.
+    needs: [build, sbom, scan, secret-scan, policy]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # Sigstore keyless signing with the GitHub OIDC identity
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}
+      DG_TOOLS: local
+      DG_SIGNER_IDENTITY_REGEXP: ^${{ github.server_url }}/${{ github.repository }}/\.github/workflows/deployguard\.yml@.*$
+      DG_OIDC_ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with: { cosign-release: v3.1.7 }
+      - *ghcr-login
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: evidence-sbom, path: evidence/current/ }
+      - name: cosign sign + attest SBOM + verify (keyless)
+        run: scripts/evidence.sh sign
+      - *upload-evidence
+
+  e2e:
+    # Scenarios S1/S4/S5 on an ephemeral kind cluster. Deploys the digest-pinned
+    # upstream base image so the job also works when the GHCR package is private.
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install pinned tofu, helm, kind, kubectl (checksum-verified)
+        run: sudo DG_BIN=/usr/local/bin scripts/install-tools.sh tofu helm kind kubectl
+      - name: S1 clean bootstrap (kind + OpenTofu + Helm + smoke tests)
+        run: make up
+      - name: S4 drift detection and reconcile
+        run: make drift
+      - name: S5 failure recovery
+        run: make recovery
+      - *upload-evidence
+
+  evidence:
+    needs: [build, sbom, scan, secret-scan, policy, sign, e2e]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}
+      DG_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      DG_S3_BUCKET: ${{ vars.DG_S3_BUCKET }}
+      DG_S3_ENDPOINT: ${{ vars.DG_S3_ENDPOINT }}
+      DG_WORM_MODE: ${{ vars.DG_WORM_MODE }}
+      DG_WORM_DAYS: ${{ vars.DG_WORM_DAYS }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.DG_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DG_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.DG_S3_REGION || 'eu-central-1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: evidence-*, path: evidence/current/, merge-multiple: true }
+      - name: bundle (gate summary, metadata, SHA-256 manifest) and optional WORM upload
+        run: scripts/evidence.sh bundle && scripts/evidence.sh upload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployguard-evidence-bundle
+          path: |
+            evidence/deployguard-evidence-*.tar.gz
+            evidence/deployguard-evidence-*.tar.gz.sha256
+          retention-days: 90
+      - name: fail if any gate blocked
+        run: jq -e '.result == "pass"' evidence/current/gate-summary.json
+
+  release:
+    needs: [build, sign, evidence]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2 }
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with: { cosign-release: v3.1.7 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: deployguard-evidence-bundle, path: dist/ }
+      - name: package chart pinned to the signed image, push as OCI, sign
+        env: { IMAGE: "${{ needs.build.outputs.image }}" }
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          export DIGEST="${IMAGE#*@}" REPO="${IMAGE%%:*}" TAG="${GITHUB_SHA}"
+          yq -i '.image.repository = strenv(REPO) | .image.tag = strenv(TAG) | .image.digest = strenv(DIGEST)' chart/values.yaml
+          helm package chart --version "$version" --destination dist/
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          helm push "dist/uptime-kuma-${version}.tgz" "oci://ghcr.io/${owner}/charts" 2>&1 | tee push.txt
+          chart_digest="$(grep -o 'sha256:[a-f0-9]\{64\}' push.txt | head -1)"
+          echo "${{ secrets.GITHUB_TOKEN }}" | cosign login ghcr.io -u "${{ github.actor }}" --password-stdin
+          cosign sign --yes "ghcr.io/${owner}/charts/uptime-kuma@${chart_digest}"
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          files: dist/*
+          generate_release_notes: true

@@ -1,0 +1,182 @@
+# DeployGuard pipeline (GitLab CI).
+# Mirrors .github/workflows/deployguard.yml: every job calls the same
+# Makefile / scripts/evidence.sh steps as the local demo. Uses Docker-in-Docker
+# and the pinned binaries installed by scripts/install-tools.sh (DG_TOOLS=local).
+#
+# Required CI/CD variables (for keyless Cosign signing):
+#   (none; GitLab OIDC is used via id_tokens below)
+# Optional repository variables for WORM evidence storage:
+#   DG_S3_BUCKET, DG_S3_ENDPOINT, DG_WORM_MODE, DG_WORM_DAYS, DG_S3_REGION
+#   DG_S3_ACCESS_KEY_ID, DG_S3_SECRET_ACCESS_KEY (masked/protected)
+
+stages:
+  - lint
+  - build
+  - sbom
+  - scan
+  - secret-scan
+  - policy
+  - sign
+  - e2e
+  - evidence
+  - release
+
+default:
+  image: docker:27
+  services:
+    - name: docker:27-dind
+      alias: docker
+  before_script:
+    - apk add --no-cache bash curl make jq git coreutils
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+variables:
+  DG_TOOLS: "local"
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_TLS_VERIFY: "1"
+  DOCKER_CERT_PATH: "/certs/client"
+  GIT_DEPTH: "0"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+lint:
+  stage: lint
+  script:
+    - scripts/install-tools.sh helm tofu
+    - make lint
+    - make test
+
+build:
+  stage: build
+  script:
+    - docker buildx create --use
+    - |
+      docker buildx build --platform linux/amd64,linux/arm64 \
+        --build-arg REVISION="$CI_COMMIT_SHA" \
+        --build-arg SOURCE="$CI_PROJECT_URL" \
+        -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" --push app
+    - |
+      digest="$(docker buildx imagetools inspect "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+      echo "IMAGE=$CI_REGISTRY_IMAGE@$digest" > image.env
+      cat image.env
+  artifacts:
+    reports:
+      dotenv: image.env
+
+sbom:
+  stage: sbom
+  needs: [build]
+  script:
+    - scripts/install-tools.sh syft
+    - scripts/evidence.sh sbom
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+scan:
+  stage: scan
+  needs: [build]
+  script:
+    - scripts/install-tools.sh trivy grype
+    - scripts/evidence.sh scan
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+secret-scan:
+  stage: secret-scan
+  needs: []
+  script:
+    - scripts/install-tools.sh gitleaks
+    - scripts/evidence.sh secrets
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+policy:
+  stage: policy
+  needs: [build]
+  script:
+    - scripts/install-tools.sh helm conftest
+    - scripts/evidence.sh policy
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+sign:
+  stage: sign
+  needs: [build, sbom, scan, secret-scan, policy]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  script:
+    - scripts/install-tools.sh cosign
+    - export DG_SIGNER_IDENTITY_REGEXP='^https://gitlab\.com/.+$'
+    - export DG_OIDC_ISSUER='https://gitlab.com'
+    - scripts/evidence.sh sign
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+e2e:
+  stage: e2e
+  needs: [lint]
+  timeout: 30m
+  script:
+    - scripts/install-tools.sh helm tofu kind kubectl
+    - make up
+    - make drift
+    - make recovery
+  artifacts:
+    when: always
+    paths: [evidence/current/]
+
+evidence:
+  stage: evidence
+  needs: [build, sbom, scan, secret-scan, policy, sign, e2e]
+  variables:
+    DG_RUN_ID: "$CI_PIPELINE_ID-$CI_JOB_ID"
+    DG_S3_BUCKET: "$DG_S3_BUCKET"
+    DG_S3_ENDPOINT: "$DG_S3_ENDPOINT"
+    DG_WORM_MODE: "$DG_WORM_MODE"
+    DG_WORM_DAYS: "$DG_WORM_DAYS"
+    AWS_ACCESS_KEY_ID: "$DG_S3_ACCESS_KEY_ID"
+    AWS_SECRET_ACCESS_KEY: "$DG_S3_SECRET_ACCESS_KEY"
+    AWS_DEFAULT_REGION: "$DG_S3_REGION"
+  script:
+    - scripts/evidence.sh bundle
+    - scripts/evidence.sh upload
+    - jq -e '.result == "pass"' evidence/current/gate-summary.json
+  artifacts:
+    when: always
+    paths:
+      - evidence/deployguard-evidence-*.tar.gz
+      - evidence/deployguard-evidence-*.tar.gz.sha256
+      - evidence/current/
+
+release:
+  stage: release
+  needs: [build, sign, evidence]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - apk add --no-cache yq
+    - scripts/install-tools.sh helm cosign kubectl
+    - mkdir -p dist
+    - |
+      version="${CI_COMMIT_TAG#v}"
+      export DIGEST="${IMAGE#*@}" REPO="${IMAGE%%:*}" TAG="$CI_COMMIT_SHA"
+      yq -i '.image.repository = strenv(REPO) | .image.tag = strenv(TAG) | .image.digest = strenv(DIGEST)' chart/values.yaml
+      helm package chart --version "$version" --destination dist/
+      helm registry login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin <<<"$CI_REGISTRY_PASSWORD"
+      helm push "dist/uptime-kuma-${version}.tgz" "oci://$CI_REGISTRY/$CI_PROJECT_NAMESPACE/charts" 2>&1 | tee push.txt
+      chart_digest="$(grep -o 'sha256:[a-f0-9]\{64\}' push.txt | head -1)"
+      echo "$CI_REGISTRY_PASSWORD" | cosign login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      cosign sign --yes "$CI_REGISTRY/$CI_PROJECT_NAMESPACE/charts/uptime-kuma@$chart_digest"
+  artifacts:
+    paths: [dist/]

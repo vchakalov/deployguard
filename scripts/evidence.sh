@@ -53,7 +53,7 @@ cmd_scan() {
   run_tool trivy image --quiet --format json --output "$E/trivy-image.json" "$IMAGE"
   if [[ "${DG_SKIP_GRYPE:-0}" != 1 ]]; then
     log "Grype: second-opinion image scan"
-    run_tool grype "registry:$IMAGE" -q -o json --file "$E/grype-image.json" || warn "grype failed (non-gating)"
+    run_tool grype "registry:$IMAGE" -q -o json --file "$E/grype-image.json" || { warn "grype failed (non-gating)"; rm -f "$E/grype-image.json"; }
   fi
   vuln_gate || rc=1
   return $rc
@@ -158,14 +158,24 @@ cmd_bundle() {
      '{run_id:$run, git_commit:$sha, image:$image, gate_mode:$mode, ci:(if $ci=="" then "local" else $ci end),
        created_at:(now|todate), tools:($tools|split(" "))}' >"$E/metadata.json"
   # Gate summary across all steps that ran.
-  jq -s '{gates: map({gate, result}), result: (if any(.[]; .result=="blocked") then "blocked" else "pass" end)}' \
-    "$E"/gate-*.json >"$E/gate-summary.json" 2>/dev/null || echo '{"gates":[],"result":"none"}' >"$E/gate-summary.json"
+  # Gate summary across all steps. A required gate that never ran makes the
+  # run "incomplete", so a crashed job cannot turn into a silent pass.
+  local required; required="$(jq -cn --arg r "${DG_REQUIRED_GATES:-misconfig vulnerabilities secrets policy}" '$r | split(" ")')"
+  local gates='[]'
+  ls "$E"/gate-*.json >/dev/null 2>&1 && gates="$(jq -s 'map(select(.gate != null) | {gate, result})' "$E"/gate-*.json)"
+  jq -n --argjson g "$gates" --argjson req "$required" '
+    ($req - ($g | map(.gate))) as $missing
+    | {gates:$g, missing_required:$missing,
+       result:(if any($g[]; .result=="blocked") then "blocked" elif ($missing|length) > 0 then "incomplete" else "pass" end)}' \
+    >"$E/gate-summary.json"
   (cd "$E" && rm -f SHA256SUMS && sha256_file $(ls | grep -v '^SHA256SUMS$' | sort) >SHA256SUMS)
   local out="$ROOT/evidence/deployguard-evidence-$run_id.tar.gz"
   tar -C "$E" -czf "$out" .
   (cd "$(dirname "$out")" && sha256_file "$(basename "$out")" >"$(basename "$out").sha256")
   echo "$out" >"$WORK/last-bundle"
-  ok "evidence bundle: ${out#"$ROOT"/} ($(jq -r .result "$E/gate-summary.json"))"
+  local res; res="$(jq -r .result "$E/gate-summary.json")"
+  if [[ "$res" == pass ]]; then ok "evidence bundle: ${out#"$ROOT"/} (gates: pass)"
+  else warn "evidence bundle: ${out#"$ROOT"/} (gates: $res)"; fi
 }
 
 # Upload the bundle to S3-compatible storage with Object Lock (WORM) retention.

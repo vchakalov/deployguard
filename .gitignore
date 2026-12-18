@@ -20,6 +20,11 @@ chart/charts/
 *.pem
 .env
 
+# Local tooling
+.claude/
+.tldr/
+.tldrignore
+
 # Build orchestration files (not part of the public repository)
 /TASK.md
 /BUILD_NOTES.md

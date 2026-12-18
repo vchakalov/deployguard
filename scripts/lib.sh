@@ -85,6 +85,13 @@ run_tool() {
     [[ -n "${!v:-}" ]] && args+=(-e "$v")
   done
   [[ -n "${DG_DOCKER_NETWORK:-}" ]] && args+=(--network "$DG_DOCKER_NETWORK")
+  # DG_REGISTRY_AUTH=1 (CI): share the registry login of the job with the tool
+  # container, read-only. Not done by default because desktop Docker configs
+  # usually point at credential helpers that do not exist inside the container.
+  local cfg="${DOCKER_CONFIG:-$HOME/.docker}"
+  if [[ "${DG_REGISTRY_AUTH:-0}" == 1 && -f "$cfg/config.json" ]]; then
+    args+=(-v "$cfg:/dockercfg:ro" -e DOCKER_CONFIG=/dockercfg)
+  fi
   docker "${args[@]}" "$img" "$@"
 }
 
