@@ -31,7 +31,18 @@ write_gate() {
 
 cmd_sbom() {
   log "SBOM (CycloneDX, Syft) for image $IMAGE"
-  run_tool syft scan "registry:$IMAGE" -q -o "cyclonedx-json=$E/sbom-image.cdx.json"
+  if ! run_tool syft scan "registry:$IMAGE" -q -o "cyclonedx-json=$E/sbom-image.cdx.json"; then
+    # Some registries/credential helpers are not readable from inside the tool
+    # container. Fall back to saving the image with the host Docker daemon and
+    # scanning the archive (same bytes, same digest).
+    have docker || die "syft could not read the registry and Docker is not available"
+    log "registry scan failed; pulling image and scanning the saved archive"
+    docker pull "$IMAGE" >&2
+    docker save "$IMAGE" -o "$WORK/image.tar"
+    chmod 644 "$WORK/image.tar"
+    run_tool syft scan "docker-archive:$WORK/image.tar" -q -o "cyclonedx-json=$E/sbom-image.cdx.json"
+    rm -f "$WORK/image.tar"
+  fi
   log "SBOM (CycloneDX, Syft) for the repository source"
   run_tool syft scan "dir:$ROOT" -q --exclude './evidence/**' --exclude './.work/**' \
     --exclude './infra/.terraform/**' -o "cyclonedx-json=$E/sbom-source.cdx.json"
