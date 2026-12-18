@@ -13,11 +13,6 @@ output "release_status" {
   value       = helm_release.app.status
 }
 
-output "release_revision" {
-  description = "Helm release revision."
-  value       = helm_release.app.metadata[0].revision
-}
-
 output "image" {
   description = "Image reference deployed."
   value       = var.image_digest == "" ? "${var.image_repository}:${var.image_tag}" : "${var.image_repository}:${var.image_tag}@${var.image_digest}"
