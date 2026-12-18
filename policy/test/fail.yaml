@@ -1,0 +1,23 @@
+# Non-compliant workload: every DeployGuard rule must fire at least once.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insecure
+spec:
+  selector:
+    matchLabels: { app: insecure }
+  template:
+    metadata:
+      labels: { app: insecure }
+    spec:
+      securityContext:
+        runAsUser: 0
+      containers:
+        - name: latest-tag
+          image: docker.io/library/nginx:latest
+          securityContext:
+            privileged: true
+        - name: no-tag
+          image: registry.example.internal:5000/team/app
+          resources:
+            requests: { cpu: 50m }

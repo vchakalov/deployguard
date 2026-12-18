@@ -1,0 +1,50 @@
+# Compliant workload: must produce zero denials.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: compliant
+spec:
+  selector:
+    matchLabels: { app: compliant }
+  template:
+    metadata:
+      labels: { app: compliant }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: registry.example.internal:5000/team/app:1.2.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+---
+# Tag-only image, accepted because an admission controller verified the signature.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signed-tag
+spec:
+  selector:
+    matchLabels: { app: signed-tag }
+  template:
+    metadata:
+      labels: { app: signed-tag }
+      annotations:
+        deployguard.io/signature-verified: "true"
+    spec:
+      containers:
+        - name: app
+          image: registry.example.internal:5000/team/app:1.2.3
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }

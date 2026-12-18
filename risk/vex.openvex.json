@@ -1,0 +1,191 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:deployguard:vex:uptime-kuma-2.5.13-slim-rootless",
+  "author": "DeployGuard maintainers",
+  "timestamp": "2026-12-18T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2023-45853"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: zlib1g 1:1.2.13.dfsg-1, fix: none",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. No fixed version published upstream yet; re-scan on every run and rebuild when a fix is available. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2024-24790"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: stdlib v1.20.5, fix: 1.21.11, 1.22.4",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 1.21.11, 1.22.4; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-68121"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: stdlib v1.20.5, fix: 1.24.13, 1.25.7, 1.26.0-rc.3",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 1.24.13, 1.25.7, 1.26.0-rc.3; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-7458"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: libsqlite3-0 3.40.1-2+deb12u2, fix: none",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. No fixed version published upstream yet; re-scan on every run and rebuild when a fix is available. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-7458"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: sqlite3 3.40.1-2+deb12u2, fix: none",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. No fixed version published upstream yet; re-scan on every run and rebuild when a fix is available. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-102267"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: python3-jwt 2.6.0-1+deb12u1, fix: none",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. No fixed version published upstream yet; re-scan on every run and rebuild when a fix is available. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-102268"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: python3-jwt 2.6.0-1+deb12u1, fix: none",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. No fixed version published upstream yet; re-scan on every run and rebuild when a fix is available. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-126837"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: mongodb 4.17.2, fix: 7.8.0",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 7.8.0; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-137199"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: cross-spawn 7.0.6, fix: 7.1.0, 6.0.7",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 7.1.0, 6.0.7; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-41242"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: protobufjs 7.2.6, fix: 8.0.1, 7.5.5, 6.11.6",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 8.0.1, 7.5.5, 6.11.6; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-59873"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: tar 6.2.1, fix: 7.5.19",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 7.5.19; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-77414"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: jsonata 2.2.0, fix: 2.2.1, 1.8.8",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 2.2.1, 1.8.8; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-77415"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/uptime-kuma@sha256%3Afcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227?repository_url=index.docker.io/louislam/uptime-kuma"
+        }
+      ],
+      "status": "affected",
+      "status_notes": "Package and fix status at decision time: jsonata 2.2.0, fix: 2.2.1, 1.8.8",
+      "action_statement": "Risk accepted for the non-production DeployGuard reference demo only. Third-party component inside the upstream image louislam/uptime-kuma 2.5.13, not owned by DeployGuard. Fixed upstream in 2.2.1, 1.8.8; remediation is a rebuild on the next Uptime Kuma release that ships it. Compensating controls: non-root UID 1000, read-only root filesystem, all capabilities dropped, no service-account token, restricted Pod Security namespace, no exposure outside the cluster by default. Review by 2027-03-31.",
+      "action_statement_timestamp": "2026-12-18T00:00:00Z"
+    }
+  ]
+}
