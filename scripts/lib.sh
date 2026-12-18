@@ -70,8 +70,9 @@ run_tool() {
     return
   fi
   local img; img="$(tool_image "$name")" || die "no pinned image for $name"
+  mkdir -p "$WORK/cache/tmp"; chmod 1777 "$WORK/cache/tmp"
   local args=(run --rm -i -v "$ROOT:$ROOT" -w "$PWD"
-    -v "$WORK/cache:/cache" -e XDG_CACHE_HOME=/cache -e HOME=/tmp)
+    -v "$WORK/cache:/cache" -e XDG_CACHE_HOME=/cache -e TMPDIR=/cache/tmp -e HOME=/tmp)
   [[ -S /var/run/docker.sock ]] && args+=(-v /var/run/docker.sock:/var/run/docker.sock)
   if [[ "$(uname -s)" == Linux ]]; then
     args+=(--user "$(id -u):$(id -g)")
