@@ -89,7 +89,7 @@ k scale "deploy/$RELEASE" --replicas=0 >/dev/null
 k wait --for=delete pod -l "$APP_SELECTOR" --timeout=180s >/dev/null 2>&1 || true
 helper_up
 data_sums >"$WORK/sums-before.txt"
-k exec dg-data-helper -- tar -C /data -czf - . >"$WORK/data-backup.tgz"
+k exec dg-data-helper -- sh -c 'cd /data && tar -czf - $(ls -A)' >"$WORK/data-backup.tgz"
 backup_sha="$( (sha256sum "$WORK/data-backup.tgz" 2>/dev/null || shasum -a 256 "$WORK/data-backup.tgz") | cut -d' ' -f1)"
 helper_down
 ok "c) backup: $(du -h "$WORK/data-backup.tgz" | cut -f1), sha256 $backup_sha"
