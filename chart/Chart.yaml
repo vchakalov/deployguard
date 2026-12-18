@@ -1,0 +1,20 @@
+apiVersion: v2
+name: uptime-kuma
+description: >-
+  DeployGuard reference chart for Uptime Kuma, an open-source monitoring tool
+  that upstream ships only as a single container / docker-compose file.
+  Hardened for the Kubernetes "restricted" Pod Security Standard.
+type: application
+version: 0.1.0
+appVersion: "2.5.13"
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/louislam/uptime-kuma
+sources:
+  - https://github.com/louislam/uptime-kuma
+keywords:
+  - deployguard
+  - uptime-kuma
+  - monitoring
+annotations:
+  deployguard.io/upstream-packaging: docker-compose
+  deployguard.io/pod-security: restricted

@@ -1,0 +1,128 @@
+# DeployGuard reference values for Uptime Kuma.
+# Every value here is a placeholder-free, safe default: no secrets live in this file.
+
+image:
+  repository: docker.io/louislam/uptime-kuma
+  # Upstream rootless, slim (no bundled MariaDB/Chromium) variant.
+  tag: 2.5.13-slim-rootless
+  # Multi-arch index digest (amd64, arm64, arm/v7). The policy gate requires a
+  # digest unless the pod carries the signature-verified annotation below.
+  # The pipeline overrides this with the digest of the image it built and signed.
+  digest: sha256:fcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Uptime Kuma with SQLite is a single-writer application: keep one replica and
+# use the Recreate strategy so two pods never open the same database file.
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # The app never talks to the Kubernetes API.
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+# Set to true only when an admission controller (e.g. Sigstore policy-controller
+# or Kyverno verifyImages) has verified the Cosign signature of a tag-only image.
+# The annotation is a declaration for the policy gate, not a verification itself.
+signatureVerified: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop:
+      - ALL
+
+# Non-secret environment variables. UPTIME_KUMA_DB_TYPE=sqlite skips the
+# interactive database wizard so a fresh install is ready without manual steps.
+env:
+  UPTIME_KUMA_DB_TYPE: sqlite
+  TZ: UTC
+
+service:
+  type: ClusterIP
+  port: 3001
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: uptime-kuma.example.internal
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: uptime-kuma-tls
+  #    hosts:
+  #      - uptime-kuma.example.internal
+
+persistence:
+  enabled: true
+  # Use an existing PVC instead of creating one.
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  # Keep the PVC when the Helm release is uninstalled.
+  keep: true
+
+# Writable scratch space; the root filesystem is read-only.
+tmpVolume:
+  sizeLimit: 256Mi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+probes:
+  startup:
+    path: /api/entry-page
+    periodSeconds: 5
+    failureThreshold: 60
+  liveness:
+    path: /api/entry-page
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /api/entry-page
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Image used by `helm test` (pinned by digest, runs as nobody).
+testImage:
+  repository: docker.io/library/busybox
+  tag: 1.37.0
+  digest: sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

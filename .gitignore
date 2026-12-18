@@ -1,0 +1,28 @@
+# Local run state and generated evidence (CI uploads evidence as artifacts / to WORM storage)
+.work/
+evidence/
+risk/vex.draft.openvex.json
+
+# OpenTofu / Terraform
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfstate.d/
+infra/terraform.tfvars
+infra/crash.log
+
+# Helm
+chart/charts/
+*.tgz
+
+# Keys and local secrets must never be committed (the secret-scan gate also checks this)
+*.key
+*.pem
+.env
+
+# Build orchestration files (not part of the public repository)
+/TASK.md
+/BUILD_NOTES.md
+/_run.*
+
+.DS_Store

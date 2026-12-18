@@ -1,0 +1,10 @@
+Uptime Kuma {{ .Chart.AppVersion }} is deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+Image: {{ include "deployguard.imageRef" .Values.image }}
+
+Open the UI locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "uptime-kuma.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  then browse to http://localhost:{{ .Values.service.port }} and create the admin account.
+
+Run the chart smoke test:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

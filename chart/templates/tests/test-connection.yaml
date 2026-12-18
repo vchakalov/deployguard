@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "uptime-kuma.fullname" . }}-test
+  labels:
+    # Deliberately not the app selector labels, so the test pod never matches the Service.
+    app.kubernetes.io/name: {{ include "uptime-kuma.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: deployguard
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: http-check
+      image: {{ include "deployguard.imageRef" .Values.testImage | quote }}
+      command:
+        - sh
+        - -c
+        - >-
+          wget -q -T 10 -O - http://{{ include "uptime-kuma.fullname" . }}:{{ .Values.service.port }}{{ .Values.probes.readiness.path }}
+          | grep -q entryPage && echo "smoke: uptime-kuma API reachable"
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        privileged: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
